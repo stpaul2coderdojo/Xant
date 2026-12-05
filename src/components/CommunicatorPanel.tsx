@@ -69,6 +69,8 @@ export const CommunicatorPanel: React.FC<CommunicatorPanelProps> = ({ sim, stats
             scoutCount: stats.scoutCount,
             eggCount: stats.eggCount,
             roachCount: stats.roachCount,
+            pacifiedRoachCount: stats.pacifiedRoachCount,
+            peaceTreatyActive: stats.peaceTreatyActive,
             infectedCount: stats.infectedCount,
             foodCount: stats.foodSourcesCount,
             currentDirective: stats.currentEdict,
@@ -113,6 +115,15 @@ export const CommunicatorPanel: React.FC<CommunicatorPanelProps> = ({ sim, stats
           case 'SURGE_HORMONES':
             sim.triggerBroodSurge();
             break;
+          case 'DECLARE_PEACE':
+            sim.setPeaceTreaty(true);
+            break;
+          case 'BREAK_PEACE':
+            sim.setPeaceTreaty(false);
+            break;
+          case 'DELETE_ALL_ENTITIES':
+            sim.deleteAllXantsAndRoaches();
+            break;
         }
       }
     } catch (err) {
@@ -133,6 +144,7 @@ export const CommunicatorPanel: React.FC<CommunicatorPanelProps> = ({ sim, stats
   };
 
   const quickCommands = [
+    { label: 'Peace with Xroaches', prompt: 'Holy Mother, synthesize cuticular hydrocarbon mimicry and proclaim a Peace Accord with all Xroaches!' },
     { label: 'Lay Virgin Egg', prompt: 'Holy Mother, initiate parthenogenesis and deposit a new egg in the sanctum.' },
     { label: 'Purge Pathogen Blight', prompt: 'Disperse the sacred formic antiseptic wave to cleanse fungal spores.' },
     { label: 'Mandible Crusade', prompt: 'Proclaim the Mandible Order! Soldiers, purge the roaches and blighted zombies.' },

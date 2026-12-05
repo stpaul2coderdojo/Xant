@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Dna, Share2, Biohazard, Sparkles, BookOpen } from 'lucide-react';
+import { X, Dna, Share2, Biohazard, Sparkles, BookOpen, HeartHandshake } from 'lucide-react';
 
 interface InfoGuideModalProps {
   onClose: () => void;
@@ -84,6 +84,47 @@ export const InfoGuideModal: React.FC<InfoGuideModalProps> = ({ onClose }) => {
               </li>
               <li><strong className="text-stone-200">Behavioral Parasitism:</strong> Once the fungus reaches the thoracic ganglia, it hijacks the host's chemotaxis, forcing it to walk towards high ant density to shed toxic spore clouds into the diffusion grid.</li>
               <li><strong className="text-stone-200">Social Immunity:</strong> The colony reacts through alarm pheromones, quarantine herding, soldier neutralization, and maternal antiseptic waves that cleanse spores and restore healthy cuticle.</li>
+            </ul>
+          </div>
+
+          {/* Section 4: Formicarium & Terrestrial Vestibule */}
+          <div className="space-y-2.5 bg-stone-900/50 p-4 rounded-xl border border-stone-800">
+            <div className="flex items-center gap-2 text-sky-400 font-bold text-sm">
+              <Sparkles className="w-4 h-4 text-sky-400" />
+              <span>4. Formicarium Architecture & Terrestrial Vestibule Habitat</span>
+            </div>
+            <p className="text-stone-300">
+              The habitat replicates an authentic laboratory <strong className="text-sky-300">Formicarium (Ant Farm)</strong> paired with a surface <strong className="text-amber-300">Terrestrial Vestibule Outworld</strong>:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-stone-400 text-[11px]">
+              <li><strong className="text-stone-200">Subterranean Chambers:</strong>
+                <span className="text-stone-300"> Features the Queen's Sanctum, Nursery (92% RH), Nectar Granary, Hydration Moisture Well (with sponge core), and Midden Quarantine Vault for necrophoresis refuse.</span>
+              </li>
+              <li><strong className="text-stone-200">Terrestrial Vestibule (The Outworld):</strong>
+                <span className="text-stone-300"> Upper open-air habitat with natural topsoil, moss stones, and wild honeydew feeders. Connected to the subterranean nest via vertical acrylic transfer tubes.</span>
+              </li>
+              <li><strong className="text-stone-200">Red Acrylic Observation Filter (650nm):</strong>
+                <span className="text-stone-300"> Ants lack red photoreceptors. Activating the Red Filter simulates laboratory observation conditions, allowing complete inspection without disturbing nocturnal brood behavior.</span>
+              </li>
+              <li><strong className="text-stone-200">Substrate Excavation:</strong>
+                <span className="text-stone-300"> Use the <em>Dig Tunnel</em> tool to carve new custom galleries or <em>Soil Wall</em> to seal passages.</span>
+              </li>
+            </ul>
+          </div>
+
+          {/* Section 5: Xant-Xroach Peace Accord & Symbiosis */}
+          <div className="space-y-2.5 bg-stone-900/50 p-4 rounded-xl border border-teal-500/25">
+            <div className="flex items-center gap-2 text-teal-300 font-bold text-sm">
+              <HeartHandshake className="w-4 h-4 text-teal-400" />
+              <span>5. Xant–Xroach Peace Accord &amp; Symbiosis</span>
+            </div>
+            <p className="text-stone-300">
+              Through the <strong className="text-teal-300">Peace Accord</strong> (activated via the Top Bar, Matriarch Edicts, or Communicator), the Holy Mother synthesizes shared <strong className="text-amber-300">cuticular hydrocarbon profiles</strong> so Xants and Xroaches coexist in mutualistic symbiosis:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-stone-400 text-[11px]">
+              <li><strong className="text-stone-200">Trophallactic Truce &amp; Grooming:</strong> Xants cease mandible aggression and perform antennal grooming when crossing paths with Xroaches, strengthening their hydrocarbon bond and nourishing Maternal Ichor.</li>
+              <li><strong className="text-stone-200">Detritivore Spore Cleansing:</strong> Once a Xroach reaches a 50% hydrocarbon peace bond (or is directly pacified via the Bio-Inspector), its carapace is purged of contagion and it actively consumes stray Cordyceps spores from the substrate.</li>
+              <li><strong className="text-stone-200">Reversible Diplomacy:</strong> Proclaiming the <em>Crusade</em> edict or instructing the Mother Queen to break peace dissolves the truce and restores defensive predation.</li>
             </ul>
           </div>
         </div>

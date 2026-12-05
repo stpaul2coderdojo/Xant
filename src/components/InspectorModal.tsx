@@ -3,14 +3,15 @@ import { Xant } from '../sim/Xant';
 import { MotherQueen } from '../sim/MotherQueen';
 import { Egg } from '../sim/Egg';
 import { Xroach } from '../sim/Xroach';
-import { X, Sparkles, Activity, Shield, Droplet, Biohazard, Dna } from 'lucide-react';
+import { X, Sparkles, Activity, Shield, Droplet, Biohazard, Dna, HeartHandshake } from 'lucide-react';
 
 interface InspectorModalProps {
-  type: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | null;
+  type: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | 'CHAMBER' | null;
   entity: any | null;
   onClose: () => void;
   onCleanse?: (xant: Xant) => void;
   onForceEgg?: () => void;
+  onPacifyRoach?: (roach: Xroach) => void;
 }
 
 export const InspectorModal: React.FC<InspectorModalProps> = ({
@@ -19,6 +20,7 @@ export const InspectorModal: React.FC<InspectorModalProps> = ({
   onClose,
   onCleanse,
   onForceEgg,
+  onPacifyRoach,
 }) => {
   if (!type || !entity) return null;
 
@@ -177,29 +179,73 @@ export const InspectorModal: React.FC<InspectorModalProps> = ({
       )}
 
       {/* ROACH INSPECTION */}
-      {type === 'ROACH' && (
-        <div className="space-y-2.5">
-          <div className="text-red-400 font-bold text-sm">Carapace Invader (Xroach)</div>
-          <div className="text-[10px] text-stone-400">Scavenger & Pathogen Dispersal Vector</div>
+      {type === 'ROACH' && (() => {
+        const roach = entity as Xroach;
+        return (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className={`font-bold text-sm ${roach.isPacified ? 'text-teal-300' : 'text-red-400'}`}>
+                {roach.name}
+              </span>
+              <span className={`px-2 py-0.5 rounded border text-[10px] ${
+                roach.isPacified
+                  ? 'bg-teal-950/70 border-teal-500/40 text-teal-300'
+                  : 'bg-red-950/60 border-red-500/30 text-red-300'
+              }`}>
+                {roach.isPacified ? 'Symbiotic Ally' : 'Hostile Scavenger'}
+              </span>
+            </div>
+            <div className="text-[10px] text-stone-400">
+              {roach.isPacified
+                ? 'Cuticular Hydrocarbon Guest • Detritivore Sanitizer'
+                : 'Carapace Intruder & Pathogen Dispersal Vector'}
+            </div>
 
-          <div className="bg-stone-900/60 p-2 rounded-lg border border-stone-800 space-y-1.5">
-            <div className="flex justify-between text-[11px]">
-              <span>Armor Integrity:</span>
-              <span className="text-red-400 font-bold">{Math.round((entity as Xroach).health)} / {(entity as Xroach).maxHealth}</span>
+            <div className="bg-stone-900/60 p-2 rounded-lg border border-stone-800 space-y-1.5">
+              <div className="flex justify-between text-[11px]">
+                <span>Armor Integrity:</span>
+                <span className={`font-bold ${roach.isPacified ? 'text-teal-400' : 'text-red-400'}`}>
+                  {Math.round(roach.health)} / {roach.maxHealth}
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-200 ${roach.isPacified ? 'bg-teal-400' : 'bg-red-500'}`}
+                  style={{ width: `${Math.max(0, (roach.health / roach.maxHealth) * 100)}%` }}
+                />
+              </div>
+
+              <div className="flex justify-between text-[11px] pt-1">
+                <span>Hydrocarbon Peace Bond:</span>
+                <span className="text-teal-300 font-bold">{Math.round(roach.peaceBond)}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-teal-500 to-amber-300 transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, roach.peaceBond))}%` }}
+                />
+              </div>
+
+              <div className="flex justify-between text-[10px] pt-1">
+                <span>Spore Status:</span>
+                <span className={!roach.carriesSpore ? 'text-teal-300 font-bold' : 'text-emerald-400 font-bold'}>
+                  {!roach.carriesSpore ? 'Cleansed Detritivore' : 'Active Aerosol Vector'}
+                </span>
+              </div>
             </div>
-            <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-red-500"
-                style={{ width: `${((entity as Xroach).health / (entity as Xroach).maxHealth) * 100}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[10px]">
-              <span>Spore Dispersal:</span>
-              <span className="text-emerald-400 font-bold">Active Aerosol Vector</span>
-            </div>
+
+            {!roach.isPacified && (
+              <button
+                onClick={() => onPacifyRoach?.(roach)}
+                className="w-full py-1.5 rounded-lg bg-teal-950/80 hover:bg-teal-900 border border-teal-500/50 text-teal-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-md"
+              >
+                <HeartHandshake className="w-3.5 h-3.5 text-teal-400" />
+                <span>Pacify &amp; Groom Xroach</span>
+              </button>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* EGG INSPECTION */}
       {type === 'EGG' && (
@@ -227,6 +273,35 @@ export const InspectorModal: React.FC<InspectorModalProps> = ({
               <span className={(entity as Egg).isInfected ? 'text-emerald-400 font-bold' : 'text-stone-400'}>
                 {(entity as Egg).isInfected ? 'Blighted Spores' : 'Sterile Sacred'}
               </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CHAMBER INSPECTION */}
+      {type === 'CHAMBER' && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-amber-300 font-bold text-sm">{entity.name}</span>
+            <span className="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-500/30 text-sky-300 text-[9px]">
+              {entity.type}
+            </span>
+          </div>
+
+          <div className="bg-stone-900/60 p-2 rounded-lg border border-stone-800 space-y-2">
+            <div className="text-stone-300 text-[11px] leading-relaxed">
+              {entity.description}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-stone-800 text-[10px]">
+              <div className="flex justify-between">
+                <span className="text-stone-400">Relative Humidity:</span>
+                <span className="text-sky-300 font-bold">{entity.humidity}% RH</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-stone-400">Temperature:</span>
+                <span className="text-amber-300 font-bold">{entity.temperature}°C</span>
+              </div>
             </div>
           </div>
         </div>

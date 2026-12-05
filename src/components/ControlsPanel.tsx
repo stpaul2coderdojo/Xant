@@ -18,7 +18,9 @@ import {
   ChevronUp,
   RefreshCw,
   Eye,
-  Eraser
+  Eraser,
+  HeartHandshake,
+  Trash2
 } from 'lucide-react';
 
 interface ControlsPanelProps {
@@ -33,6 +35,8 @@ interface ControlsPanelProps {
   setEggInterval: (interval: number) => void;
   currentEdict: QueenEdict;
   onSetEdict: (edict: QueenEdict) => void;
+  peaceTreatyActive: boolean;
+  onTogglePeace: () => void;
 }
 
 export const ControlsPanel: React.FC<ControlsPanelProps> = ({
@@ -47,6 +51,8 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
   setEggInterval,
   currentEdict,
   onSetEdict,
+  peaceTreatyActive,
+  onTogglePeace,
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [trailDiffusion, setTrailDiffusion] = useState(0.18);
@@ -77,6 +83,12 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
   const handleResetWorld = () => {
     if (sim) {
       sim.initWorld();
+    }
+  };
+
+  const handleDeleteAllXantsAndRoaches = () => {
+    if (sim) {
+      sim.deleteAllXantsAndRoaches();
     }
   };
 
@@ -156,6 +168,61 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
               <div className="font-bold text-[11px] text-purple-300">Devotional Orbit</div>
               <div className="text-[9px] text-stone-400">Sacred spiral praise</div>
             </button>
+
+            <button
+              onClick={onTogglePeace}
+              className={`col-span-2 px-2.5 py-2 rounded-lg border text-left transition-all flex items-center justify-between ${
+                peaceTreatyActive || currentEdict === 'SYMBIOSIS'
+                  ? 'bg-teal-950/80 border-teal-400 text-teal-100 shadow-md shadow-teal-900/30'
+                  : 'bg-stone-900/50 border-stone-800 text-stone-300 hover:border-teal-500/40'
+              }`}
+            >
+              <div>
+                <div className="font-bold text-[11px] text-teal-300 flex items-center gap-1.5">
+                  <HeartHandshake className="w-3.5 h-3.5 text-teal-400" />
+                  <span>Peace Accord (Xant–Xroach Symbiosis)</span>
+                </div>
+                <div className="text-[9px] text-stone-400 mt-0.5">
+                  Cuticular mimicry truce, trophallaxis & spore cleansing
+                </div>
+              </div>
+              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                peaceTreatyActive || currentEdict === 'SYMBIOSIS'
+                  ? 'bg-teal-500/20 text-teal-300 border border-teal-400/40'
+                  : 'bg-stone-800 text-stone-400'
+              }`}>
+                {peaceTreatyActive || currentEdict === 'SYMBIOSIS' ? 'ACTIVE' : 'TRUCE'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Formicarium Chambers Navigation */}
+        <div>
+          <div className="text-[10px] uppercase font-bold tracking-wider text-amber-400/80 mb-1.5 flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Layers className="w-3 h-3 text-amber-400" />
+              Formicarium Chambers
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { id: 'vestibule', name: 'Vestibule Outworld', color: 'border-emerald-600/40 text-emerald-300' },
+              { id: 'sanctum', name: 'Queen Sanctum', color: 'border-amber-500/40 text-amber-300' },
+              { id: 'nursery', name: 'Nursery Chamber', color: 'border-yellow-500/40 text-yellow-300' },
+              { id: 'granary', name: 'Nectar Granary', color: 'border-amber-600/40 text-amber-300' },
+              { id: 'hydration', name: 'Hydration Well', color: 'border-sky-500/40 text-sky-300' },
+              { id: 'midden', name: 'Midden Quarantine', color: 'border-stone-600/40 text-stone-300' },
+            ].map((ch) => (
+              <button
+                key={ch.id}
+                onClick={() => sim?.focusChamber(ch.id)}
+                className={`px-2 py-1 rounded-lg bg-stone-900/60 hover:bg-stone-850 border ${ch.color} text-[10px] text-left transition-all active:scale-95 flex items-center justify-between`}
+              >
+                <span>{ch.name}</span>
+                <span className="text-[8px] opacity-60">LOC</span>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -187,7 +254,33 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
               }`}
             >
               <Droplet className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-[10px]">Drop Nectar</span>
+              <span className="text-[10px]">Drop Food</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTool('DIG')}
+              className={`px-2 py-1.5 rounded-lg border flex flex-col items-center gap-1 transition-all ${
+                activeTool === 'DIG'
+                  ? 'bg-yellow-950/80 border-yellow-400 text-yellow-200 shadow-sm'
+                  : 'bg-stone-900/60 border-stone-800 text-stone-300 hover:border-stone-700'
+              }`}
+              title="Excavate / Carve Subterranean Tunnels in the Formicarium"
+            >
+              <PlusCircle className="w-3.5 h-3.5 text-yellow-400" />
+              <span className="text-[10px]">Dig Tunnel</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTool('HYDRATE')}
+              className={`px-2 py-1.5 rounded-lg border flex flex-col items-center gap-1 transition-all ${
+                activeTool === 'HYDRATE'
+                  ? 'bg-sky-950/70 border-sky-400 text-sky-200'
+                  : 'bg-stone-900/60 border-stone-800 text-stone-300 hover:border-stone-700'
+              }`}
+              title="Water Moisture Sponge Well"
+            >
+              <Droplet className="w-3.5 h-3.5 text-sky-400" />
+              <span className="text-[10px]">Hydrate Well</span>
             </button>
 
             <button
@@ -240,14 +333,14 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
 
             <button
               onClick={() => setActiveTool('WALL')}
-              className={`col-span-3 px-2 py-1.5 rounded-lg border flex items-center justify-center gap-1.5 transition-all ${
+              className={`px-2 py-1.5 rounded-lg border flex flex-col items-center gap-1 transition-all ${
                 activeTool === 'WALL'
                   ? 'bg-stone-800 border-amber-400 text-amber-200'
                   : 'bg-stone-900/60 border-stone-800 text-stone-300 hover:border-stone-700'
               }`}
             >
               <Layers className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-[10px]">Draw Chitin Barrier (Test Pathway Routing)</span>
+              <span className="text-[10px]">Soil Wall</span>
             </button>
           </div>
         </div>
@@ -395,8 +488,17 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
           </div>
         </div>
 
-        {/* Reset World Button */}
-        <div className="pt-2">
+        {/* Colony Actions: Delete All & Reset World */}
+        <div className="pt-2 space-y-1.5">
+          <button
+            onClick={handleDeleteAllXantsAndRoaches}
+            className="w-full py-2 rounded-lg bg-red-950/60 hover:bg-red-900/80 border border-red-500/40 text-red-200 hover:text-red-100 text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
+            title="Remove all living Xants and Xroaches from the habitat"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-red-400" />
+            <span>Delete All Xants &amp; Xroaches</span>
+          </button>
+
           <button
             onClick={handleResetWorld}
             className="w-full py-2 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-800 text-stone-400 hover:text-amber-300 text-xs flex items-center justify-center gap-1.5 transition-colors active:scale-98"

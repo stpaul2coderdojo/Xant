@@ -1,6 +1,8 @@
 import {
   CasteType,
+  DayNightCycle,
   FoodSource,
+  FormicariumChamber,
   InfectionStage,
   PheromonePulse,
   QueenEdict,
@@ -9,6 +11,7 @@ import {
   ActiveTool,
 } from './types';
 import { DiffusionGrid } from './DiffusionGrid';
+import { FormicariumHabitat } from './FormicariumHabitat';
 import { MotherQueen } from './MotherQueen';
 import { Xant } from './Xant';
 import { Egg } from './Egg';
@@ -19,6 +22,7 @@ export class Simulation {
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
   public grid: DiffusionGrid;
+  public habitat: FormicariumHabitat;
   public mother: MotherQueen;
 
   public xants: Xant[] = [];
@@ -31,21 +35,30 @@ export class Simulation {
   public speedMultiplier: number = 1.0;
   public viewMode: ViewMode = 'COMPOSITE';
   public activeTool: ActiveTool = 'FOOD';
+  public isPeaceActive: boolean = false;
   public isRunning: boolean = true;
   private animFrameId: number | null = null;
   private lastTime: number = 0;
 
   // Selected entity for inspection
   public selectedEntity: any | null = null;
-  public selectedType: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | null = null;
+  public selectedType: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | 'CHAMBER' | null = null;
 
   // Callbacks
   public onStatsUpdate?: (stats: SimulationStats) => void;
-  public onEntitySelected?: (type: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | null, entity: any | null) => void;
+  public onEntitySelected?: (type: 'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | 'CHAMBER' | null, entity: any | null) => void;
 
   // Trackers
   public totalRoachesPurged: number = 0;
   public totalFoodHarvested: number = 0;
+
+  public get width(): number {
+    return this.canvas.width;
+  }
+
+  public get height(): number {
+    return this.canvas.height;
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -59,8 +72,12 @@ export class Simulation {
     // Grid: 220 cols x 140 rows for high FPS continuous diffusion
     this.grid = new DiffusionGrid(220, 140, width, height);
 
-    // Holy Mother Queen in Center Sanctum
-    this.mother = new MotherQueen(width * 0.5, height * 0.5);
+    // Formicarium Habitat and Outworld Terrestrial Vestibule
+    this.habitat = new FormicariumHabitat(width, height);
+
+    // Holy Mother Queen inside Central Sanctum Chamber
+    const sanctum = this.habitat.chambers.find(c => c.id === 'sanctum')!;
+    this.mother = new MotherQueen(sanctum.x, sanctum.y);
     this.grid.updateMotherField(this.mother.x, this.mother.y);
 
     this.initWorld();
@@ -73,35 +90,62 @@ export class Simulation {
     this.foods = [];
     this.pulses = [];
 
-    // Initial brood: 24 Xants with diverse castes
-    const mx = this.mother.x;
-    const my = this.mother.y;
+    // Carve Formicarium architecture and tunnels into grid
+    this.habitat.carveIntoGrid(this.grid);
 
-    for (let i = 0; i < 16; i++) {
-      this.xants.push(new Xant(mx + (Math.random() - 0.5) * 80, my + (Math.random() - 0.5) * 80, 'WORKER'));
-    }
-    for (let i = 0; i < 4; i++) {
-      this.xants.push(new Xant(mx + (Math.random() - 0.5) * 100, my + (Math.random() - 0.5) * 100, 'SOLDIER'));
-    }
-    for (let i = 0; i < 3; i++) {
-      this.xants.push(new Xant(mx + (Math.random() - 0.5) * 50, my + (Math.random() - 0.5) * 50, 'ACOLYTE'));
-    }
-    for (let i = 0; i < 3; i++) {
-      this.xants.push(new Xant(mx + (Math.random() - 0.5) * 120, my + (Math.random() - 0.5) * 120, 'SCOUT'));
+    const sanctum = this.habitat.chambers.find(c => c.id === 'sanctum')!;
+    const nursery = this.habitat.chambers.find(c => c.id === 'nursery')!;
+    const granary = this.habitat.chambers.find(c => c.id === 'granary')!;
+
+    this.mother.x = sanctum.x;
+    this.mother.y = sanctum.y;
+    this.grid.updateMotherField(this.mother.x, this.mother.y);
+
+    // Brood distribution across chambers and tunnels
+    // Workers near Sanctum and Granary
+    for (let i = 0; i < 18; i++) {
+      const startInVestibule = i < 4;
+      const x = startInVestibule ? this.width * (0.3 + Math.random() * 0.4) : sanctum.x + (Math.random() - 0.5) * 50;
+      const y = startInVestibule ? 50 + Math.random() * 70 : sanctum.y + (Math.random() - 0.5) * 40;
+      this.xants.push(new Xant(x, y, 'WORKER'));
     }
 
-    // Initial parthenogenic eggs in royal nursery
+    // Soldiers guarding Sanctum, Tunnels & Vestibule Portal
     for (let i = 0; i < 5; i++) {
-      this.eggs.push(new Egg(mx, my, this.mother.pickNextCaste()));
+      const x = i % 2 === 0 ? this.habitat.transferTubes[0].x : sanctum.x + (Math.random() - 0.5) * 40;
+      const y = i % 2 === 0 ? this.habitat.bedrockY - 10 : sanctum.y + (Math.random() - 0.5) * 30;
+      this.xants.push(new Xant(x, y, 'SOLDIER'));
     }
 
-    // 2 Perimeter food / nectar patches
-    this.spawnFoodCluster(mx - 320, my - 160, 140);
-    this.spawnFoodCluster(mx + 340, my + 140, 140);
+    // Acolytes attending Nursery and Sanctum
+    for (let i = 0; i < 4; i++) {
+      this.xants.push(new Xant(nursery.x + (Math.random() - 0.5) * 35, nursery.y + (Math.random() - 0.5) * 30, 'ACOLYTE'));
+    }
 
-    // Initial 2 roaches at outskirts
-    this.roaches.push(new Xroach(60, 80));
-    this.roaches.push(new Xroach(this.canvas.width - 80, this.canvas.height - 90));
+    // Scouts exploring the Terrestrial Vestibule (The Outworld)
+    for (let i = 0; i < 4; i++) {
+      this.xants.push(new Xant(this.width * (0.2 + Math.random() * 0.6), 40 + Math.random() * 80, 'SCOUT'));
+    }
+
+    // Initial parthenogenic eggs in the Nursery and Sanctum
+    for (let i = 0; i < 6; i++) {
+      const inNursery = i % 2 === 0;
+      const ex = inNursery ? nursery.x : sanctum.x;
+      const ey = inNursery ? nursery.y : sanctum.y;
+      this.eggs.push(new Egg(ex, ey, this.mother.pickNextCaste()));
+    }
+
+    // Terrestrial Vestibule Floral Honeydew & Seeds (Outworld Foraging)
+    this.spawnFoodCluster(this.width * 0.25, 75, 140, 'NECTAR', 'VESTIBULE');
+    this.spawnFoodCluster(this.width * 0.72, 85, 140, 'NECTAR', 'VESTIBULE');
+    this.spawnFoodCluster(this.width * 0.50, 50, 100, 'WILD_SEED', 'VESTIBULE');
+
+    // Granary cached reserve inside nest
+    this.spawnFoodCluster(granary.x, granary.y, 80, 'NECTAR', 'NEST');
+
+    // Invasive Roaches roam the Terrestrial Vestibule Outworld
+    this.roaches.push(new Xroach(80, 70));
+    this.roaches.push(new Xroach(this.width - 90, 85));
 
     // Update chemical fields
     this.grid.updateFoodField(this.foods);
@@ -111,9 +155,13 @@ export class Simulation {
     this.canvas.width = width;
     this.canvas.height = height;
     this.grid.resize(width, height);
-    this.mother.x = width * 0.5;
-    this.mother.y = height * 0.5;
+    this.habitat.resize(width, height);
+
+    const sanctum = this.habitat.chambers.find(c => c.id === 'sanctum')!;
+    this.mother.x = sanctum.x;
+    this.mother.y = sanctum.y;
     this.grid.updateMotherField(this.mother.x, this.mother.y);
+    this.habitat.carveIntoGrid(this.grid);
   }
 
   public start() {
@@ -150,18 +198,25 @@ export class Simulation {
     // 1. Advance Continuous 2D Chemical Diffusion Grid
     this.grid.step(spd);
 
-    // 2. Mother Queen Update & Asexual Parthenogenesis
+    // 2. Advance Formicarium Habitat Climate & Hydration
+    this.habitat.update(dt, spd);
+
+    // 3. Mother Queen Update & Asexual Parthenogenesis
     const queenResult = this.mother.update(dt, spd);
     if (queenResult.laidEgg && queenResult.caste) {
-      this.eggs.push(new Egg(mx, my, queenResult.caste));
-      this.createPulse(mx, my, '#ffd700', 80, 'EGG');
+      const nursery = this.habitat.chambers.find(c => c.id === 'nursery');
+      const eggX = nursery && Math.random() < 0.6 ? nursery.x : mx;
+      const eggY = nursery && Math.random() < 0.6 ? nursery.y : my;
+      this.eggs.push(new Egg(eggX, eggY, queenResult.caste));
+      this.createPulse(eggX, eggY, '#ffd700', 80, 'EGG');
     }
 
-    // 3. Update Eggs
+    // 4. Update Eggs (Hydration boosts incubation speed!)
+    const humidityBonus = (this.habitat.nestHumidity - 50) * 0.004; // High RH speeds embryonic growth
     for (let i = this.eggs.length - 1; i >= 0; i--) {
       const egg = this.eggs[i];
       const localPath = this.grid.samplePathogen(egg.x, egg.y);
-      const hatched = egg.update(dt, spd, localPath);
+      const hatched = egg.update(dt * (1.0 + humidityBonus), spd, localPath);
 
       if (hatched) {
         const newborn = new Xant(egg.x, egg.y, egg.caste);
@@ -175,13 +230,13 @@ export class Simulation {
       }
     }
 
-    // 4. Update Roaches
+    // 5. Update Roaches
     for (let i = this.roaches.length - 1; i >= 0; i--) {
       const roach = this.roaches[i];
-      const alive = roach.update(dt, spd, this.grid, mx, my);
+      const alive = roach.update(dt, spd, this.grid, mx, my, this.isPeaceActive);
 
       if (!alive) {
-        // Drop organic food carcass upon death
+        // Drop organic carcass in place
         this.foods.push({
           id: Math.random().toString(),
           x: roach.x,
@@ -190,27 +245,33 @@ export class Simulation {
           maxAmount: 60,
           radius: 12,
           type: 'ORGANIC_CARCASS',
+          zone: roach.y < this.habitat.bedrockY ? 'VESTIBULE' : 'NEST',
         });
         this.totalRoachesPurged++;
+        this.habitat.middenWasteCount++;
         this.grid.updateFoodField(this.foods);
         this.roaches.splice(i, 1);
         continue;
       }
 
-      // Roach attacks nearby unhatched eggs or forager xants
-      for (let e = this.eggs.length - 1; e >= 0; e--) {
-        const egg = this.eggs[e];
-        if (Math.hypot(egg.x - roach.x, egg.y - roach.y) < 18) {
-          egg.isInfected = true;
-          this.grid.addAlarm(roach.x, roach.y, 0.4);
+      // Only unpacified roaches during conflict disturb/infect eggs
+      if (!this.isPeaceActive && !roach.isPacified) {
+        for (let e = this.eggs.length - 1; e >= 0; e--) {
+          const egg = this.eggs[e];
+          if (Math.hypot(egg.x - roach.x, egg.y - roach.y) < 18) {
+            egg.isInfected = true;
+            this.grid.addAlarm(roach.x, roach.y, 0.4);
+          }
         }
       }
     }
 
-    // 5. Update Xants (Chemotaxis, Foraging, Combat, Cleanse)
+    // 6. Update Xants (Chemotaxis, Foraging, Granary Deposits, Cleanse)
+    const granary = this.habitat.chambers.find(c => c.id === 'granary')!;
+
     for (let i = this.xants.length - 1; i >= 0; i--) {
       const ant = this.xants[i];
-      const alive = ant.update(dt, spd, this.grid, mx, my, this.mother.edict);
+      const alive = ant.update(dt, spd, this.grid, mx, my, this.mother.edict, this.isPeaceActive);
 
       if (!alive) {
         this.xants.splice(i, 1);
@@ -226,7 +287,7 @@ export class Simulation {
             ant.hasFood = true;
             ant.foodValue = 1;
             food.amount -= 1;
-            ant.angle += Math.PI; // Turn back towards home
+            ant.angle += Math.PI; // Turn back towards nest/granary
             if (food.amount <= 0) {
               this.grid.updateFoodField(this.foods);
             }
@@ -235,14 +296,22 @@ export class Simulation {
         }
       }
 
-      // Check delivering food back to Holy Mother
+      // Delivering food back to Holy Mother or Nectar Granary
       if (ant.hasFood) {
         const distToMother = Math.hypot(ant.x - mx, ant.y - my);
+        const distToGranary = Math.hypot(ant.x - granary.x, ant.y - granary.y);
+
         if (distToMother < this.mother.radius + 15) {
           ant.hasFood = false;
           this.mother.feedIchor(4);
           this.totalFoodHarvested++;
           ant.angle += Math.PI; // Return to foraging
+        } else if (distToGranary < granary.radiusX * 0.7) {
+          // Deposit into granary reserves
+          ant.hasFood = false;
+          this.habitat.granaryStores++;
+          this.totalFoodHarvested++;
+          ant.angle += Math.PI;
         }
       }
 
@@ -258,14 +327,37 @@ export class Simulation {
         }
       }
 
-      // Combat: Soldiers & Xants vs Roaches
+      // Interaction: Peace Symbiosis vs Combat with Roaches
       for (const roach of this.roaches) {
         const distR = Math.hypot(ant.x - roach.x, ant.y - roach.y);
-        if (distR < 20) {
-          const dmg = ant.caste === 'SOLDIER' ? 0.9 * spd : 0.25 * spd;
-          roach.takeDamage(dmg, this.grid);
-          if (ant.caste !== 'SOLDIER' && Math.random() < 0.03) {
-            ant.health -= 0.5;
+        if (distR < 22) {
+          if (this.isPeaceActive || roach.isPacified) {
+            // Peaceful Trophallaxis & Cuticular Grooming
+            if (ant.infection === 'HEALTHY') {
+              roach.isPacified = true;
+              roach.peaceBond = Math.min(100, roach.peaceBond + 1.8 * spd);
+              if (roach.peaceBond >= 50) {
+                roach.carriesSpore = false;
+              }
+              ant.health = Math.min(ant.maxHealth, ant.health + 0.1 * spd);
+              if (roach.greetingCooldown <= 0) {
+                roach.greetingCooldown = 4.5;
+                this.mother.feedIchor(0.35);
+                this.createPulse(
+                  (ant.x + roach.x) * 0.5,
+                  (ant.y + roach.y) * 0.5,
+                  '#2dd4bf',
+                  26,
+                  'PEACE'
+                );
+              }
+            }
+          } else if (distR < 20) {
+            const dmg = ant.caste === 'SOLDIER' ? 0.9 * spd : 0.25 * spd;
+            roach.takeDamage(dmg, this.grid);
+            if (ant.caste !== 'SOLDIER' && Math.random() < 0.03) {
+              ant.health -= 0.5;
+            }
           }
         }
       }
@@ -276,7 +368,6 @@ export class Simulation {
           if (other.infection === 'CORDYCEPS_ZOMBIE') {
             const distZ = Math.hypot(ant.x - other.x, ant.y - other.y);
             if (distZ < 18) {
-              // Quarantine tackle & formic acid spray
               other.health -= 1.2 * spd;
               if (Math.random() < 0.08) {
                 this.grid.cleansePathogen(other.x, other.y, 18, 0.4);
@@ -290,7 +381,7 @@ export class Simulation {
     // Clean up empty food sources
     this.foods = this.foods.filter(f => f.amount > 0);
 
-    // 6. Update Pheromone Visual Pulses
+    // 7. Update Pheromone Visual Pulses
     for (let i = this.pulses.length - 1; i >= 0; i--) {
       const p = this.pulses[i];
       p.radius += 2.8 * spd;
@@ -300,7 +391,7 @@ export class Simulation {
       }
     }
 
-    // 7. Emit Stats periodically (every 10 frames)
+    // 8. Emit Stats periodically
     if (this.onStatsUpdate && Math.random() < 0.12) {
       this.emitStats();
     }
@@ -330,6 +421,7 @@ export class Simulation {
 
     const total = this.xants.length;
     const pathogenPrevalence = total > 0 ? (infectedCount / total) * 100 : 0;
+    const pacifiedRoachCount = this.roaches.filter(r => r.isPacified || this.isPeaceActive).length;
 
     const stats: SimulationStats = {
       xantCount: total,
@@ -339,6 +431,8 @@ export class Simulation {
       scoutCount,
       eggCount: this.eggs.length,
       roachCount: this.roaches.length,
+      pacifiedRoachCount,
+      peaceTreatyActive: this.isPeaceActive,
       infectedCount,
       zombieCount,
       foodSourcesCount: this.foods.length,
@@ -348,6 +442,13 @@ export class Simulation {
       totalRoachesPurged: this.totalRoachesPurged,
       totalFoodHarvested: this.totalFoodHarvested,
       pathogenPrevalence: Math.round(pathogenPrevalence),
+      // Formicarium Habitat climate metrics
+      nestHumidity: this.habitat.nestHumidity,
+      nestTemperature: this.habitat.nestTemperature,
+      vestibuleLux: this.habitat.dayCycle === 'DAY' ? 850 : this.habitat.dayCycle === 'TWILIGHT' ? 240 : 18,
+      granaryStores: this.habitat.granaryStores,
+      middenWaste: this.habitat.middenWasteCount,
+      dayCycle: this.habitat.dayCycle,
     };
 
     this.onStatsUpdate?.(stats);
@@ -362,20 +463,13 @@ export class Simulation {
     ctx.fillStyle = '#090705';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle bedrock texture / sanctum ring
-    ctx.save();
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.04)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(this.mother.x, this.mother.y, 160, 0, Math.PI * 2);
-    ctx.arc(this.mother.x, this.mother.y, 320, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    // 1. Render Formicarium Habitat & Terrestrial Vestibule Outworld
+    this.habitat.render(ctx);
 
-    // 1. Render Chemical Diffusion Fields (Trails, Pathogens, Mother aura)
+    // 2. Render Continuous Chemical Diffusion Fields (Trails, Pathogens, Mother aura)
     this.grid.renderToCanvas(ctx, this.viewMode);
 
-    // 2. Render Pheromone Pulses
+    // 3. Render Pheromone Pulses
     for (const p of this.pulses) {
       ctx.save();
       ctx.strokeStyle = p.color;
@@ -387,26 +481,26 @@ export class Simulation {
       ctx.restore();
     }
 
-    // 3. Render Food Sources
+    // 4. Render Food Sources
     for (const f of this.foods) {
       this.drawFoodSource(ctx, f);
     }
 
-    // 4. Render Eggs
+    // 5. Render Eggs
     for (const egg of this.eggs) {
       egg.draw(ctx);
     }
 
-    // 5. Render Holy Mother Queen
+    // 6. Render Holy Mother Queen
     this.mother.draw(ctx);
 
-    // 6. Render Roaches
+    // 7. Render Roaches
     for (const roach of this.roaches) {
       const isSel = this.selectedType === 'ROACH' && this.selectedEntity === roach;
-      roach.draw(ctx, isSel);
+      roach.draw(ctx, isSel, this.isPeaceActive);
     }
 
-    // 7. Render Xants
+    // 8. Render Xants
     for (const ant of this.xants) {
       const isSel = this.selectedType === 'XANT' && this.selectedEntity === ant;
       ant.draw(ctx, isSel);
@@ -422,27 +516,38 @@ export class Simulation {
     ctx.save();
     ctx.translate(f.x, f.y);
 
+    const isSeed = f.type === 'WILD_SEED';
+    const isCarcass = f.type === 'ORGANIC_CARCASS';
     const isNectar = f.type === 'NECTAR';
-    const rad = Math.max(6, f.radius * (f.amount / f.maxAmount));
+    const rad = Math.max(5, f.radius * (f.amount / f.maxAmount));
 
     // Glow
-    ctx.shadowColor = isNectar ? '#38bdf8' : '#eab308';
-    ctx.shadowBlur = 12;
+    ctx.shadowColor = isNectar ? '#38bdf8' : isSeed ? '#a3e635' : '#eab308';
+    ctx.shadowBlur = 10;
 
     // Body
-    ctx.fillStyle = isNectar ? 'rgba(56, 189, 248, 0.85)' : 'rgba(234, 179, 8, 0.85)';
-    ctx.strokeStyle = isNectar ? '#bae6fd' : '#fef08a';
-    ctx.lineWidth = 1.5;
-
-    ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (isSeed) {
+      ctx.fillStyle = 'rgba(163, 230, 53, 0.85)';
+      ctx.strokeStyle = '#d9f99d';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rad * 1.2, rad * 0.7, Math.PI / 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isNectar ? 'rgba(56, 189, 248, 0.85)' : 'rgba(234, 179, 8, 0.85)';
+      ctx.strokeStyle = isNectar ? '#bae6fd' : '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Core
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(0, 0, rad * 0.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, rad * 0.35, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -476,7 +581,7 @@ export class Simulation {
     ctx.restore();
   }
 
-  public createPulse(x: number, y: number, color: string, maxRadius: number, type: 'HOLY' | 'ALARM' | 'ANTISEPTIC' | 'EGG') {
+  public createPulse(x: number, y: number, color: string, maxRadius: number, type: 'HOLY' | 'ALARM' | 'ANTISEPTIC' | 'EGG' | 'HYDRATE' | 'PEACE') {
     this.pulses.push({
       x,
       y,
@@ -489,8 +594,38 @@ export class Simulation {
     });
   }
 
+  // Habitat Controls
+  public toggleRedFilter(): boolean {
+    this.habitat.redFilterEnabled = !this.habitat.redFilterEnabled;
+    return this.habitat.redFilterEnabled;
+  }
+
+  public setDayCycle(cycle: DayNightCycle) {
+    this.habitat.dayCycle = cycle;
+  }
+
+  public hydrateNest() {
+    const rh = this.habitat.hydrateNest();
+    const hyd = this.habitat.chambers.find(c => c.id === 'hydration');
+    if (hyd) {
+      this.createPulse(hyd.x, hyd.y, '#38bdf8', 120, 'HYDRATE');
+    }
+    soundEngine.playCleanse();
+    return rh;
+  }
+
+  public focusChamber(chamberId: string) {
+    const chm = this.habitat.chambers.find(c => c.id === chamberId);
+    if (chm) {
+      this.selectedEntity = chm;
+      this.selectedType = 'CHAMBER';
+      this.onEntitySelected?.('CHAMBER', chm);
+      this.createPulse(chm.x, chm.y, '#38bdf8', 80, 'HOLY');
+    }
+  }
+
   // User Actions
-  public spawnFoodCluster(x: number, y: number, amount: number = 100) {
+  public spawnFoodCluster(x: number, y: number, amount: number = 100, type: 'NECTAR' | 'ORGANIC_CARCASS' | 'WILD_SEED' = 'NECTAR', zone?: 'VESTIBULE' | 'NEST') {
     this.foods.push({
       id: Math.random().toString(),
       x,
@@ -498,16 +633,24 @@ export class Simulation {
       amount,
       maxAmount: amount,
       radius: 16,
-      type: 'NECTAR',
+      type,
+      zone: zone || (y < this.habitat.bedrockY ? 'VESTIBULE' : 'NEST'),
     });
     this.grid.updateFoodField(this.foods);
     this.createPulse(x, y, '#38bdf8', 60, 'HOLY');
   }
 
   public spawnRoach(x: number, y: number) {
-    this.roaches.push(new Xroach(x, y));
-    this.createPulse(x, y, '#ef4444', 50, 'ALARM');
-    soundEngine.playMandibleClick();
+    // Default to Terrestrial Vestibule if spawned randomly
+    const ry = y || Math.min(this.habitat.bedrockY - 30, Math.random() * 100 + 40);
+    const rx = x || Math.random() * (this.width - 80) + 40;
+    this.roaches.push(new Xroach(rx, ry, this.isPeaceActive));
+    this.createPulse(rx, ry, this.isPeaceActive ? '#2dd4bf' : '#ef4444', 50, this.isPeaceActive ? 'PEACE' : 'ALARM');
+    if (this.isPeaceActive) {
+      soundEngine.playCleanse();
+    } else {
+      soundEngine.playMandibleClick();
+    }
   }
 
   public seedPathogenSpore(x: number, y: number) {
@@ -515,7 +658,6 @@ export class Simulation {
     this.createPulse(x, y, '#22c55e', 90, 'ALARM');
     soundEngine.playSporeBurst();
 
-    // Infect any nearby healthy xants directly
     for (const ant of this.xants) {
       if (Math.hypot(ant.x - x, ant.y - y) < 40) {
         ant.sporeLoad = Math.min(100, ant.sporeLoad + 45);
@@ -528,13 +670,11 @@ export class Simulation {
     this.createPulse(x, y, '#a7f3d0', radius, 'ANTISEPTIC');
     soundEngine.playCleanse();
 
-    // Cleanse exposed xants in radius
     for (const ant of this.xants) {
       if (Math.hypot(ant.x - x, ant.y - y) <= radius) {
         ant.cleanse();
       }
     }
-    // Cleanse eggs
     for (const egg of this.eggs) {
       if (Math.hypot(egg.x - x, egg.y - y) <= radius) {
         egg.cleanse();
@@ -545,15 +685,18 @@ export class Simulation {
   public triggerHolyCleansingWave() {
     const mx = this.mother.x;
     const my = this.mother.y;
-    this.sprayAntiseptic(mx, my, 380);
-    this.createPulse(mx, my, '#ffd700', 420, 'HOLY');
+    this.sprayAntiseptic(mx, my, 420);
+    this.createPulse(mx, my, '#ffd700', 440, 'HOLY');
     soundEngine.playHolyPulse();
   }
 
   public triggerForceEgg(): CasteType {
     const caste = this.mother.forceLayEgg();
-    this.eggs.push(new Egg(this.mother.x, this.mother.y, caste));
-    this.createPulse(this.mother.x, this.mother.y, '#ffd700', 90, 'EGG');
+    const nursery = this.habitat.chambers.find(c => c.id === 'nursery');
+    const ex = nursery ? nursery.x : this.mother.x;
+    const ey = nursery ? nursery.y : this.mother.y;
+    this.eggs.push(new Egg(ex, ey, caste));
+    this.createPulse(ex, ey, '#ffd700', 90, 'EGG');
     return caste;
   }
 
@@ -566,17 +709,74 @@ export class Simulation {
     soundEngine.playHolyPulse();
   }
 
+  public setPeaceTreaty(active: boolean) {
+    this.isPeaceActive = active;
+    if (active) {
+      this.mother.setEdict('SYMBIOSIS');
+      this.grid.alarm.fill(0);
+      for (const roach of this.roaches) {
+        roach.pacify(false);
+        this.createPulse(roach.x, roach.y, '#2dd4bf', 55, 'PEACE');
+      }
+      this.createPulse(this.mother.x, this.mother.y, '#2dd4bf', 420, 'PEACE');
+      this.createPulse(this.mother.x, this.mother.y, '#ffd700', 260, 'HOLY');
+      soundEngine.playHolyPulse();
+    } else {
+      if (this.mother.edict === 'SYMBIOSIS') {
+        this.mother.setEdict('HARMONY');
+      }
+      for (const roach of this.roaches) {
+        roach.breakPeace();
+      }
+      this.createPulse(this.mother.x, this.mother.y, '#ef4444', 220, 'ALARM');
+    }
+    this.emitStats();
+  }
+
+  public pacifyRoach(roach: Xroach) {
+    roach.pacify(true);
+    this.createPulse(roach.x, roach.y, '#2dd4bf', 60, 'PEACE');
+    soundEngine.playCleanse();
+    this.emitStats();
+  }
+
+  public deleteAllXantsAndRoaches() {
+    this.xants = [];
+    this.roaches = [];
+    this.grid.alarm.fill(0);
+
+    if (this.selectedType === 'XANT' || this.selectedType === 'ROACH') {
+      this.selectedEntity = null;
+      this.selectedType = null;
+      this.onEntitySelected?.(null, null);
+    }
+
+    this.createPulse(this.mother.x, this.mother.y, '#f87171', 260, 'ALARM');
+    soundEngine.playMandibleClick();
+    this.emitStats();
+  }
+
   public setEdict(edict: QueenEdict) {
+    if (edict === 'SYMBIOSIS') {
+      this.setPeaceTreaty(true);
+      return;
+    }
+    if (edict === 'CRUSADE') {
+      this.isPeaceActive = false;
+      for (const roach of this.roaches) {
+        roach.breakPeace();
+      }
+    }
     this.mother.setEdict(edict);
     this.createPulse(this.mother.x, this.mother.y, '#eab308', 300, 'HOLY');
+    this.emitStats();
   }
 
   // Pointer Interaction
   public handlePointerDown(worldX: number, worldY: number) {
     switch (this.activeTool) {
       case 'INSPECT': {
-        // Find clicked entity
-        // Check Queen
+        // 1. Check Queen
         if (Math.hypot(worldX - this.mother.x, worldY - this.mother.y) < this.mother.radius + 15) {
           this.selectedEntity = this.mother;
           this.selectedType = 'QUEEN';
@@ -584,7 +784,7 @@ export class Simulation {
           return;
         }
 
-        // Check Xants
+        // 2. Check Xants
         let nearestAnt: Xant | null = null;
         let minDist = 25;
         for (const ant of this.xants) {
@@ -601,7 +801,7 @@ export class Simulation {
           return;
         }
 
-        // Check Roaches
+        // 3. Check Roaches
         for (const roach of this.roaches) {
           if (Math.hypot(roach.x - worldX, roach.y - worldY) < 22) {
             this.selectedEntity = roach;
@@ -611,12 +811,24 @@ export class Simulation {
           }
         }
 
-        // Check Eggs
+        // 4. Check Eggs
         for (const egg of this.eggs) {
           if (Math.hypot(egg.x - worldX, egg.y - worldY) < 16) {
             this.selectedEntity = egg;
             this.selectedType = 'EGG';
             this.onEntitySelected?.('EGG', egg);
+            return;
+          }
+        }
+
+        // 5. Check Formicarium Chambers
+        for (const chm of this.habitat.chambers) {
+          const dx = (worldX - chm.x) / chm.radiusX;
+          const dy = (worldY - chm.y) / chm.radiusY;
+          if (dx * dx + dy * dy <= 1.0) {
+            this.selectedEntity = chm;
+            this.selectedType = 'CHAMBER';
+            this.onEntitySelected?.('CHAMBER', chm);
             return;
           }
         }
@@ -627,6 +839,21 @@ export class Simulation {
         this.onEntitySelected?.(null, null);
         break;
       }
+
+      case 'DIG':
+        // Excavate substrate/Ytong (carve new tunnels)
+        this.grid.toggleWall(worldX, worldY, 20, false);
+        this.createPulse(worldX, worldY, '#d4af37', 25, 'HOLY');
+        break;
+
+      case 'WALL':
+        // Seal tunnel / deposit soil substrate
+        this.grid.toggleWall(worldX, worldY, 20, true);
+        break;
+
+      case 'HYDRATE':
+        this.hydrateNest();
+        break;
 
       case 'FOOD':
         this.spawnFoodCluster(worldX, worldY, 120);
@@ -648,15 +875,13 @@ export class Simulation {
       case 'ROACH':
         this.spawnRoach(worldX, worldY);
         break;
-
-      case 'WALL':
-        this.grid.toggleWall(worldX, worldY, 22, true);
-        break;
     }
   }
 
   public handlePointerDrag(worldX: number, worldY: number) {
-    if (this.activeTool === 'WALL') {
+    if (this.activeTool === 'DIG') {
+      this.grid.toggleWall(worldX, worldY, 18, false);
+    } else if (this.activeTool === 'WALL') {
       this.grid.toggleWall(worldX, worldY, 18, true);
     } else if (this.activeTool === 'ANTISEPTIC') {
       this.sprayAntiseptic(worldX, worldY, 40);

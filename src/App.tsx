@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Simulation } from './sim/Simulation';
-import { ActiveTool, QueenEdict, SimulationStats, ViewMode } from './sim/types';
+import { ActiveTool, DayNightCycle, QueenEdict, SimulationStats, ViewMode } from './sim/types';
 import { soundEngine } from './sim/AudioSynth';
 import { TopBar } from './components/TopBar';
 import { ControlsPanel } from './components/ControlsPanel';
@@ -8,6 +8,7 @@ import { CommunicatorPanel } from './components/CommunicatorPanel';
 import { InspectorModal } from './components/InspectorModal';
 import { InfoGuideModal } from './components/InfoGuideModal';
 import { Xant } from './sim/Xant';
+import { Xroach } from './sim/Xroach';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -16,22 +17,30 @@ export default function App() {
 
   // Simulation state
   const [stats, setStats] = useState<SimulationStats>({
-    xantCount: 26,
-    workerCount: 16,
-    soldierCount: 4,
-    acolyteCount: 3,
-    scoutCount: 3,
-    eggCount: 5,
+    xantCount: 31,
+    workerCount: 18,
+    soldierCount: 5,
+    acolyteCount: 4,
+    scoutCount: 4,
+    eggCount: 6,
     roachCount: 2,
+    pacifiedRoachCount: 0,
+    peaceTreatyActive: false,
     infectedCount: 0,
     zombieCount: 0,
-    foodSourcesCount: 2,
-    maternalIchor: 65,
+    foodSourcesCount: 4,
+    maternalIchor: 68,
     currentEdict: 'HARMONY',
-    totalEggsLaid: 5,
+    totalEggsLaid: 6,
     totalRoachesPurged: 0,
     totalFoodHarvested: 0,
     pathogenPrevalence: 0,
+    nestHumidity: 84,
+    nestTemperature: 24.6,
+    vestibuleLux: 850,
+    granaryStores: 42,
+    middenWaste: 0,
+    dayCycle: 'DAY',
   });
 
   const [activeTool, setActiveTool] = useState<ActiveTool>('FOOD');
@@ -40,8 +49,12 @@ export default function App() {
   const [eggInterval, setEggInterval] = useState<number>(7);
   const [currentEdict, setCurrentEdict] = useState<QueenEdict>('HARMONY');
 
+  // Formicarium Observation & Climate state
+  const [redFilterActive, setRedFilterActive] = useState<boolean>(false);
+  const [dayCycle, setDayCycleState] = useState<DayNightCycle>('DAY');
+
   // Selected Entity for Inspector
-  const [selectedType, setSelectedType] = useState<'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | null>(null);
+  const [selectedType, setSelectedType] = useState<'XANT' | 'QUEEN' | 'EGG' | 'ROACH' | 'CHAMBER' | null>(null);
   const [selectedEntity, setSelectedEntity] = useState<any | null>(null);
 
   // Audio & Modals
@@ -58,6 +71,7 @@ export default function App() {
     sim.onStatsUpdate = (newStats) => {
       setStats(newStats);
       setCurrentEdict(newStats.currentEdict);
+      setDayCycleState(newStats.dayCycle);
     };
 
     sim.onEntitySelected = (type, entity) => {
@@ -108,6 +122,22 @@ export default function App() {
     setIsMuted(!isNowEnabled);
   };
 
+  const handleToggleRedFilter = () => {
+    if (simRef.current) {
+      const active = simRef.current.toggleRedFilter();
+      setRedFilterActive(active);
+    }
+  };
+
+  const handleCycleDayNight = () => {
+    if (simRef.current) {
+      const nextCycle: DayNightCycle =
+        dayCycle === 'DAY' ? 'TWILIGHT' : dayCycle === 'TWILIGHT' ? 'NIGHT' : 'DAY';
+      simRef.current.setDayCycle(nextCycle);
+      setDayCycleState(nextCycle);
+    }
+  };
+
   const handleSetEdict = (edict: QueenEdict) => {
     setCurrentEdict(edict);
     if (simRef.current) {
@@ -122,6 +152,18 @@ export default function App() {
   const handleForceEgg = () => {
     if (simRef.current) {
       simRef.current.triggerForceEgg();
+    }
+  };
+
+  const handleTogglePeace = () => {
+    if (simRef.current) {
+      simRef.current.setPeaceTreaty(!simRef.current.isPeaceActive);
+    }
+  };
+
+  const handlePacifyRoach = (roach: Xroach) => {
+    if (simRef.current) {
+      simRef.current.pacifyRoach(roach);
     }
   };
 
@@ -161,7 +203,10 @@ export default function App() {
       case 'ANTISEPTIC':
       case 'EGG':
       case 'ROACH':
+      case 'DIG':
         return 'cursor-crosshair';
+      case 'HYDRATE':
+        return 'cursor-pointer';
       case 'WALL':
         return 'cursor-cell';
       default:
@@ -187,6 +232,11 @@ export default function App() {
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
         onOpenGuide={() => setIsGuideOpen(true)}
+        redFilterActive={redFilterActive}
+        onToggleRedFilter={handleToggleRedFilter}
+        dayCycle={dayCycle}
+        onCycleDayNight={handleCycleDayNight}
+        onTogglePeace={handleTogglePeace}
       />
 
       {/* Left Directives & Simulation Controls */}
@@ -202,6 +252,8 @@ export default function App() {
         setEggInterval={setEggInterval}
         currentEdict={currentEdict}
         onSetEdict={handleSetEdict}
+        peaceTreatyActive={stats.peaceTreatyActive}
+        onTogglePeace={handleTogglePeace}
       />
 
       {/* Right Bottom Chemical Oracle / Communicator */}
@@ -220,6 +272,7 @@ export default function App() {
         }}
         onCleanse={handleCleanseXant}
         onForceEgg={handleForceEgg}
+        onPacifyRoach={handlePacifyRoach}
       />
 
       {/* Bio-Computational Codex Modal */}

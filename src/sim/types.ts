@@ -2,9 +2,11 @@ export type CasteType = 'WORKER' | 'SOLDIER' | 'ACOLYTE' | 'SCOUT';
 
 export type InfectionStage = 'HEALTHY' | 'EXPOSED' | 'PATHOGENIC' | 'CORDYCEPS_ZOMBIE';
 
-export type QueenEdict = 'HARMONY' | 'GATHER' | 'CRUSADE' | 'QUARANTINE' | 'PRAISE';
+export type QueenEdict = 'HARMONY' | 'GATHER' | 'CRUSADE' | 'QUARANTINE' | 'PRAISE' | 'SYMBIOSIS';
 
 export type ViewMode = 'COMPOSITE' | 'TRAILS' | 'PATHOGEN' | 'MATERNAL_AURA' | 'SENSORS';
+
+export type DayNightCycle = 'DAY' | 'TWILIGHT' | 'NIGHT';
 
 export type ActiveTool = 
   | 'INSPECT'
@@ -13,7 +15,30 @@ export type ActiveTool =
   | 'ANTISEPTIC'
   | 'EGG'
   | 'ROACH'
-  | 'WALL';
+  | 'DIG'
+  | 'WALL'
+  | 'HYDRATE';
+
+export type FormicariumChamberType = 
+  | 'SANCTUM' 
+  | 'NURSERY' 
+  | 'GRANARY' 
+  | 'HYDRATION' 
+  | 'MIDDEN' 
+  | 'VESTIBULE_OUTWORLD';
+
+export interface FormicariumChamber {
+  id: string;
+  name: string;
+  type: FormicariumChamberType;
+  x: number;
+  y: number;
+  radiusX: number;
+  radiusY: number;
+  humidity: number; // % RH
+  temperature: number; // °C
+  description: string;
+}
 
 export interface FoodSource {
   id: string;
@@ -22,7 +47,8 @@ export interface FoodSource {
   amount: number;
   maxAmount: number;
   radius: number;
-  type: 'NECTAR' | 'ORGANIC_CARCASS';
+  type: 'NECTAR' | 'ORGANIC_CARCASS' | 'WILD_SEED';
+  zone?: 'VESTIBULE' | 'NEST';
 }
 
 export interface WallObstacle {
@@ -39,7 +65,7 @@ export interface PheromonePulse {
   color: string;
   alpha: number;
   lineWidth: number;
-  type: 'HOLY' | 'ALARM' | 'ANTISEPTIC' | 'EGG';
+  type: 'HOLY' | 'ALARM' | 'ANTISEPTIC' | 'EGG' | 'HYDRATE' | 'PEACE';
 }
 
 export interface SimulationStats {
@@ -50,6 +76,8 @@ export interface SimulationStats {
   scoutCount: number;
   eggCount: number;
   roachCount: number;
+  pacifiedRoachCount: number;
+  peaceTreatyActive: boolean;
   infectedCount: number;
   zombieCount: number;
   foodSourcesCount: number;
@@ -59,4 +87,11 @@ export interface SimulationStats {
   totalRoachesPurged: number;
   totalFoodHarvested: number;
   pathogenPrevalence: number; // 0 to 100%
+  // Formicarium Habitat metrics
+  nestHumidity: number; // % RH
+  nestTemperature: number; // °C
+  vestibuleLux: number; // Lux
+  granaryStores: number;
+  middenWaste: number;
+  dayCycle: DayNightCycle;
 }

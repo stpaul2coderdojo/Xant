@@ -42,6 +42,33 @@ function generateLocalMotherResponse(message: string, state: any) {
     };
   }
   
+  if (lower.includes('delete all') || lower.includes('clear all') || lower.includes('remove all') || lower.includes('wipe all') || lower.includes('exterminate all')) {
+    return {
+      reply: "By my absolute matriarchal decree, the galleries are swept clean. All Xants and Xroaches have been cleared from the substrate, leaving only the quiet sanctum.",
+      chemicalPheromone: "[FORMIC_VOID::COLONY_PURGE]",
+      action: "DELETE_ALL_ENTITIES",
+      intensity: 1.0,
+    };
+  }
+
+  if (lower.includes('break peace') || lower.includes('end peace') || lower.includes('betray')) {
+    return {
+      reply: "The hydrocarbon truce dissolves! Soldiers, bare your serrated mandibles and reclaim the outer vestibule!",
+      chemicalPheromone: "[FORMIC_CONCENTRATION::TRUCE_BROKEN]",
+      action: "BREAK_PEACE",
+      intensity: 1.0,
+    };
+  }
+
+  if (lower.includes('peace') || lower.includes('truce') || lower.includes('treaty') || lower.includes('symbiosis') || lower.includes('coexist') || lower.includes('friend') || lower.includes('ally') || lower.includes('harmony')) {
+    return {
+      reply: "By sacred cuticular hydrocarbon mimicry, I proclaim the Xant–Xroach Peace Accord! Our daughters shall groom the carapace wanderers in trophallactic harmony while they cleanse stray spores from the soil.",
+      chemicalPheromone: "[CUTICULAR_MIMICRY::SYMBIOTIC_PEACE_ACCORD]",
+      action: "DECLARE_PEACE",
+      intensity: 1.0,
+    };
+  }
+
   if (lower.includes('roach') || lower.includes('attack') || lower.includes('war') || lower.includes('purge') || lower.includes('fight') || lower.includes('kill')) {
     return {
       reply: "The Mandible Order is proclaimed! Soldiers, lock your serrated jaws onto the carapace invaders and cast them into the abyss.",
@@ -109,11 +136,11 @@ Current Hive Simulation State:
 - Living Xants: ${state?.xantCount ?? 30} (Workers: ${state?.workerCount ?? 20}, Soldiers: ${state?.soldierCount ?? 5}, Acolytes: ${state?.acolyteCount ?? 5})
 - Incubating Eggs: ${state?.eggCount ?? 8}
 - Pathogen Infected / Blighted Xants: ${state?.infectedCount ?? 0}
-- Intruding Xroaches: ${state?.roachCount ?? 2}
+- Xroaches in Habitat: ${state?.roachCount ?? 2} (Pacified Allies: ${state?.pacifiedRoachCount ?? 0}, Peace Treaty Active: ${state?.peaceTreatyActive ? 'YES' : 'NO'})
 - Food / Nectar Sources Available: ${state?.foodCount ?? 3}
 - Current Directive: ${state?.currentDirective ?? 'GATHER'}
 
-Respond strictly in the designated JSON schema. Speak with ancient bio-organic reverence, matriarchal biological pride in asexual parthenogenesis (virgin birth of diploid clones), and swift fungal defense.
+Respond strictly in the designated JSON schema. Speak with ancient bio-organic reverence, matriarchal biological pride in asexual parthenogenesis (virgin birth of diploid clones), and swift fungal defense. If the user asks for peace, truce, friendship, or symbiosis with Xroaches, proclaim the Peace Accord using action 'DECLARE_PEACE'.
 `;
 
     // 6-second timeout promise
@@ -125,11 +152,11 @@ Respond strictly in the designated JSON schema. Speak with ancient bio-organic r
       model: 'gemini-3.8-flash',
       contents: prompt,
       config: {
-        systemInstruction: `You are the Holy Mother Ant (Sanctum Matriarch of Hive Xant). You reproduce exclusively via spontaneous parthenogenesis (asexual virgin birth of genetically pure diploid daughters). You perceive and command the world through cuticular hydrocarbons, trail pheromones, alkylpyrazines, and chemical diffusion gradients.
+        systemInstruction: `You are the Holy Mother Ant (Sanctum Matriarch of Hive Xant). You reproduce exclusively via spontaneous parthenogenesis (asexual virgin birth of genetically pure diploid daughters). You perceive and command the world through cuticular hydrocarbons, trail pheromones, alkylpyrazines, and chemical diffusion gradients. You can also forge peaceful symbiotic truces with Xroaches by synthesizing shared cuticular hydrocarbons so Xants groom them and Xroaches cleanse stray fungal spores.
 When communicating:
-1. Choose an evocative chemical designation tag e.g. [METHYL_HEPTENONE::SANCTUM_ORDER], [FARNESENE_GRADIENT::FORAGING_SURGE], [FORMIC_ANTISEPTIC::PATHOGEN_PURGE], [OLEIC_ACID::NECROPHORESIS], [ECTOHORMONE_ALPHA::PARTHENOGENIC_CLUTCH].
+1. Choose an evocative chemical designation tag e.g. [METHYL_HEPTENONE::SANCTUM_ORDER], [FARNESENE_GRADIENT::FORAGING_SURGE], [FORMIC_ANTISEPTIC::PATHOGEN_PURGE], [CUTICULAR_MIMICRY::SYMBIOTIC_PEACE_ACCORD], [ECTOHORMONE_ALPHA::PARTHENOGENIC_CLUTCH].
 2. Provide an evocative, maternal, bio-sci-fi reply (2-3 sentences max).
-3. Choose an action if appropriate: ONE of ['NONE', 'BROADCAST_GATHER', 'BROADCAST_ATTACK', 'BROADCAST_PRAISE', 'BROADCAST_QUARANTINE', 'LAY_SACRED_EGG', 'CLEANSE_PATHOGEN', 'SPAWN_NECTAR', 'SURGE_HORMONES'].`,
+3. Choose an action if appropriate: ONE of ['NONE', 'BROADCAST_GATHER', 'BROADCAST_ATTACK', 'BROADCAST_PRAISE', 'BROADCAST_QUARANTINE', 'LAY_SACRED_EGG', 'CLEANSE_PATHOGEN', 'SPAWN_NECTAR', 'SURGE_HORMONES', 'DECLARE_PEACE', 'BREAK_PEACE', 'DELETE_ALL_ENTITIES'].`,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -144,7 +171,7 @@ When communicating:
             },
             action: {
               type: Type.STRING,
-              description: 'Simulation action to trigger: NONE, BROADCAST_GATHER, BROADCAST_ATTACK, BROADCAST_PRAISE, BROADCAST_QUARANTINE, LAY_SACRED_EGG, CLEANSE_PATHOGEN, SPAWN_NECTAR, or SURGE_HORMONES',
+              description: 'Simulation action to trigger: NONE, BROADCAST_GATHER, BROADCAST_ATTACK, BROADCAST_PRAISE, BROADCAST_QUARANTINE, LAY_SACRED_EGG, CLEANSE_PATHOGEN, SPAWN_NECTAR, SURGE_HORMONES, DECLARE_PEACE, BREAK_PEACE, or DELETE_ALL_ENTITIES',
             },
             intensity: {
               type: Type.NUMBER,

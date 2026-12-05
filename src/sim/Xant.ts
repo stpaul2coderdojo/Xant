@@ -82,7 +82,8 @@ export class Xant {
     grid: DiffusionGrid,
     motherX: number,
     motherY: number,
-    edict: QueenEdict
+    edict: QueenEdict,
+    isPeaceActive: boolean = false
   ): boolean {
     const effSpeed = this.speed * speedMultiplier;
     this.legCycle += 0.3 * effSpeed;
@@ -133,7 +134,7 @@ export class Xant {
     } else if (this.caste === 'ACOLYTE') {
       this.navigateAcolyte(grid, motherX, motherY);
     } else if (this.caste === 'SOLDIER' || edict === 'CRUSADE') {
-      this.navigateSoldier(grid, motherX, motherY);
+      this.navigateSoldier(grid, motherX, motherY, isPeaceActive || edict === 'SYMBIOSIS');
     } else {
       // Normal forager / scout chemotactic navigation
       this.navigateChemotaxis(grid, motherX, motherY, edict);
@@ -200,7 +201,7 @@ export class Xant {
       }
     } else {
       // Searching for food -> Attracted to Food Scents & Foraging Trails
-      const trailWeight = edict === 'GATHER' ? 1.6 : 1.0;
+      const trailWeight = edict === 'GATHER' || edict === 'SYMBIOSIS' ? 1.5 : 1.0;
       leftScore = grid.sampleFood(lx, ly) * 4.0 + grid.sampleTrail(lx, ly) * trailWeight;
       rightScore = grid.sampleFood(rx, ry) * 4.0 + grid.sampleTrail(rx, ry) * trailWeight;
       centerScore = grid.sampleFood(cx, cy) * 4.0 + grid.sampleTrail(cx, cy) * trailWeight;
@@ -230,8 +231,8 @@ export class Xant {
     }
   }
 
-  // Soldier: Attracted to alarm and pathogen to hunt intruders
-  private navigateSoldier(grid: DiffusionGrid, motherX: number, motherY: number) {
+  // Soldier: Attracted to alarm and pathogen to hunt intruders (or calm patrol during Peace)
+  private navigateSoldier(grid: DiffusionGrid, motherX: number, motherY: number, peaceful: boolean = false) {
     const d = this.sensorDistance;
     const phi = this.sensorAngle;
 
@@ -240,9 +241,10 @@ export class Xant {
     const rx = this.x + Math.cos(this.angle + phi) * d;
     const ry = this.y + Math.sin(this.angle + phi) * d;
 
-    // Soldiers follow alarm & pathogen trails
-    const leftScore = grid.sampleAlarm(lx, ly) * 3.0 + grid.samplePathogen(lx, ly) * 1.5;
-    const rightScore = grid.sampleAlarm(rx, ry) * 3.0 + grid.samplePathogen(rx, ry) * 1.5;
+    // During Peace Accord, soldiers only respond to pathogen outbreaks (Zombies), not roach alarm
+    const alarmWeight = peaceful ? 0.0 : 3.0;
+    const leftScore = grid.sampleAlarm(lx, ly) * alarmWeight + grid.samplePathogen(lx, ly) * 1.5;
+    const rightScore = grid.sampleAlarm(rx, ry) * alarmWeight + grid.samplePathogen(rx, ry) * 1.5;
 
     this.leftReading = leftScore;
     this.rightReading = rightScore;
